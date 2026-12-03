@@ -52,10 +52,14 @@ from vllm.v1.kv_cache_interface import (
 logger = init_logger(__name__)
 
 torch._dynamo.config.recompile_limit = 16
+# torch >= 2.15 keeps dynamo config overrides per thread (ContextVar), so the global
+# limit above does not reach the engine thread; give each region its own limit.
 create_block_mask_compiled = torch.compile(
-    create_block_mask, fullgraph=True, mode="reduce-overhead"
+    create_block_mask, fullgraph=True, mode="reduce-overhead", recompile_limit=16
 )
-flex_attention_compiled = torch.compile(flex_attention, fullgraph=True)
+flex_attention_compiled = torch.compile(
+    flex_attention, fullgraph=True, recompile_limit=16
+)
 
 
 def _offsets_to_doc_ids_tensor(
